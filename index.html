@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e3323b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Movie Night">
+<title>Friday Movie Night</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stripes" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <g fill="#fff6d6" stroke="#e9b53b" stroke-width="1.2">
+        <circle cx="12" cy="14" r="5"/><circle cx="28" cy="14" r="5"/><circle cx="20" cy="10" r="6"/>
+        <circle cx="15.5" cy="17" r="4.5"/><circle cx="24.5" cy="17" r="4.5"/>
+      </g>
+      <path d="M8 18h24l-3 20H11z" fill="#fff"/>
+      <path d="M8 18h4l2 20h-3zM16 18h4v20h-3zM24 18h4l-2 20h-3z" fill="#e3323b"/>
+    </svg>
+    <div>
+      <b>Movie Night</b>
+      <small id="date">Friday</small>
+    </div>
+  </div>
+  <ol class="steps" id="steps" aria-label="Steps">
+    <li data-step="pick">Pick</li>
+    <li data-step="vote">Rank</li>
+    <li data-step="results">Watch</li>
+  </ol>
+  <button type="button" class="icon-btn" data-act="open-settings" aria-label="Settings" title="Settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.3 2.5h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+  </button>
+</header>
+<main id="app">
+  <p class="msg">Getting the popcorn ready…</p>
+</main>
+<div id="layer"></div>
+<p id="live" class="sr" aria-live="polite"></p>
+<noscript><p class="msg">Movie Night needs JavaScript turned on.</p></noscript>
+<script src="scoring.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
