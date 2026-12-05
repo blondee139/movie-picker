@@ -5,7 +5,7 @@
   const S = window.Scoring;
   const STORE = 'friday-movie-night-v1';
   const PEOPLE = 4;
-  const PERSON_TINT = ['pc0', 'pc1', 'pc2', 'pc3']; // pink, blue, red, yellow
+  const PERSON_TINT = ['pc0', 'pc1', 'pc2', 'pc3']; // purple, blue, red, yellow
   const IDEAS = ['Toy Story', 'Moana', 'Paddington', 'Kung Fu Panda', 'Frozen', 'Spider-Man', 'Cars', 'The Lego Movie'];
   const KEY_URL = 'https://www.omdbapi.com/apikey.aspx';
 
