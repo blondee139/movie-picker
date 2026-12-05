@@ -2,7 +2,7 @@
 
 A movie picker for four people sharing one tablet, phone or laptop.
 
-1. **Pick.** Each person taps their color, searches for a movie, and picks one. Posters and details come from OMDb, which uses IMDb's movie data.
+1. **Pick.** Each person taps their color and types the name of their movie. With an optional OMDb key, they can search instead and get real posters, ratings and plots (OMDb uses IMDb's movie data).
 2. **Rank.** The device is passed around. Each person drags the four movies into their own 1st to 4th order. The order starts shuffled, and each ranking is hidden once it's done.
 3. **Watch.** The app adds up the points and reveals the winner.
 
@@ -16,8 +16,9 @@ If two movies tie on points, the one with more 1st-place votes wins. If that's t
 
 ## One-time setup
 
-1. Get a free OMDb key at <https://www.omdbapi.com/apikey.aspx>. Choose the free plan (1,000 searches a day), then click the link in the email OMDb sends you to turn the key on.
-2. Open the app, tap **Set up** (or the gear button), type everyone's names, paste the key, tap **Test**, then **Save**.
+Open the app, tap **Set up** (or the gear button), type everyone's names, and tap **Save**. That's all you need: each person types their movie's name, and it shows on a title card in their color.
+
+**Optional: posters and search.** Get a free OMDb key at <https://www.omdbapi.com/apikey.aspx>. Choose the free plan (1,000 searches a day), then click the link in the email OMDb sends you to turn the key on. Paste it in Settings, tap **Test**, then **Save**. If search can't find a movie, you can still use the name as typed.
 
 The key and names are saved in that browser on that device only. They are never written into this repository.
 
@@ -40,7 +41,7 @@ Tip: Kids who can't type yet can tap the microphone on the iPad or iPhone keyboa
 | --- | --- |
 | `index.html` | The page |
 | `styles.css` | The look, including dark mode and phone layouts |
-| `app.js` | Screens, OMDb search, speaker buttons, drag to rank |
+| `app.js` | Screens, typed names or OMDb search, speaker buttons, drag to rank |
 | `scoring.js` | Vote counting and tie-breaks |
 | `tests/scoring.test.js` | Tests for the vote counting |
 | `tests/e2e.cjs` | A full movie night in a real browser, with OMDb faked |

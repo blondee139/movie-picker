@@ -5,6 +5,7 @@
   const S = window.Scoring;
   const STORE = 'friday-movie-night-v1';
   const PEOPLE = 4;
+  const PERSON_TINT = ['nc4', 'nc1', 'nc2', 'nc3']; // orange, blue, green, purple
   const IDEAS = ['Toy Story', 'Moana', 'Paddington', 'Kung Fu Panda', 'Frozen', 'Spider-Man', 'Cars', 'The Lego Movie'];
   const KEY_URL = 'https://www.omdbapi.com/apikey.aspx';
 
@@ -37,6 +38,7 @@
     ready: false,
     result: null,
     revealed: false,
+    setupDone: false,
   });
 
   function load() {
@@ -52,6 +54,7 @@
     }
     if (!['pick', 'vote', 'results'].includes(s.phase)) s.phase = 'pick';
     if (s.phase !== 'pick' && s.picks.some(p => !p)) s.phase = 'pick';
+    if (s.apiKey) s.setupDone = true;
     return s;
   }
   function save() {
@@ -71,6 +74,7 @@
     settings: false,
     confirm: null,
     order: null, // the current voter's working order
+    typedWarn: '',
   };
 
   /* ---------- Helpers ---------- */
@@ -83,6 +87,14 @@
   const pickerOf = id => state.picks.findIndex(p => p && p.id === id);
   const real = v => v && v !== 'N/A';
   const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const hasKey = () => !!(state.apiKey || '').trim();
+  const cleanTitle = q => String(q || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  // A title card colour that stays the same for the same movie.
+  const tint = title => {
+    let h = 0;
+    for (const ch of String(title || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return 'nc' + (h % 6);
+  };
 
   function announce(text) {
     const live = $('#live');
@@ -102,7 +114,10 @@
     if (m && real(m.poster)) {
       return `<img class="poster ${cls || ''}" src="${esc(m.poster)}" alt="" loading="lazy" draggable="false" data-title="${esc(m.title)}">`;
     }
-    return `<div class="poster nopic ${cls || ''}"><span>${esc(m ? m.title : '')}</span></div>`;
+    // A title card takes the colour of whoever picked it.
+    const who = !m ? -1 : m.who != null ? m.who : pickerOf(m.id);
+    const color = who >= 0 ? PERSON_TINT[who] : tint(m && m.title);
+    return `<div class="poster nopic ${color} ${cls || ''}"><span>${esc(m ? m.title : '')}</span></div>`;
   }
 
   function metaLine(m) {
@@ -184,7 +199,9 @@
 
   function onQuery(q) {
     ui.q = q;
+    ui.typedWarn = '';
     clearTimeout(searchTimer);
+    if (!hasKey()) { paintResults(); return; }
     if (q.trim().length < 2) {
       searchSeq++;
       ui.status = 'idle';
@@ -237,11 +254,11 @@
 
   function homeView() {
     const picked = state.picks.filter(Boolean).length;
-    const setup = state.apiKey ? '' : `
+    const setup = state.setupDone ? '' : `
       <section class="setup">
         <div>
           <h2>One-time setup for grown-ups</h2>
-          <p>Add everyone's names and a free movie search key so the kids can find movies and posters.</p>
+          <p>Add everyone's names. Movie posters and search are optional, and you can turn them on later.</p>
         </div>
         <button type="button" class="big" data-act="open-settings">Set up</button>
       </section>`;
@@ -282,12 +299,12 @@
         <button type="button" class="icon-btn" data-act="close-search" aria-label="Back">${ICON.back}</button>
         ${avatar(i, 'sm')}
         <h1>${esc(name(i))}'s pick</h1>
-        ${sayBtn('Type the name of a movie, then tap the speaker on a poster to hear it.', 'how to search')}
+        ${sayBtn(hasKey() ? 'Type the name of a movie, then tap the speaker on a poster to hear it.' : 'Type the name of a movie, then tap Pick this movie.', 'how to pick')}
       </div>
       <form class="sbox" id="sform" role="search">
-        ${ICON.search}
-        <input id="q" type="search" placeholder="Type a movie name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Movie name" value="${esc(ui.q)}">
-        <button type="submit" class="big go-btn t${i}">Find</button>
+        ${hasKey() ? ICON.search : ''}
+        <input id="q" type="search" placeholder="Type a movie name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="${hasKey() ? 'search' : 'done'}" aria-label="Movie name" value="${esc(ui.q)}">
+        ${hasKey() ? `<button type="submit" class="big go-btn t${i}">Find</button>` : ''}
       </form>
       <div id="results">${resultsHtml()}</div>
     </section>`;
@@ -295,13 +312,39 @@
 
   function resultsHtml() {
     const ideas = `<div class="ideas"><span>Ideas:</span>${IDEAS.map(t => `<button type="button" class="chip" data-act="idea" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+    if (!hasKey()) return typedHtml(ideas);
     if (ui.status === 'idle') return ideas + '<p class="msg">Search for any movie. Tap the yellow speaker to hear a title.</p>';
     if (ui.status === 'loading') return `<div class="grid" aria-label="Looking for movies">${'<div class="skel"></div>'.repeat(8)}</div>`;
-    if (ui.status === 'hint') return `<p class="msg" role="status">${esc(ui.message)}</p>${ideas}`;
-    if (ui.status === 'error') return `<p class="msg" role="alert">${esc(ui.message)}</p>`;
+    if (ui.status === 'hint') return `<p class="msg" role="status">${esc(ui.message)}</p>${useTyped()}${ideas}`;
+    if (ui.status === 'error') return `<p class="msg" role="alert">${esc(ui.message)}</p>${useTyped()}`;
     const more = ui.results.length < ui.total
       ? `<div class="more"><button type="button" class="ghost" data-act="more"${ui.loadingMore ? ' disabled' : ''}>${ui.loadingMore ? 'Loading…' : 'Show more movies'}</button></div>` : '';
-    return `<div class="grid">${ui.results.map(resultTile).join('')}</div>${more}`;
+    return `<div class="grid">${ui.results.map(resultTile).join('')}</div>${more}${useTyped()}`;
+  }
+
+  // No search key: the typed name becomes the movie, shown on a title card.
+  function typedHtml(ideas) {
+    const t = cleanTitle(ui.q);
+    if (!t) return ideas + '<p class="msg">Type the name of a movie. Tap the yellow speaker to hear it.</p>';
+    return `<div class="typed">
+      ${poster({ title: t, poster: 'N/A', who: ui.search })}
+      <div class="typed-body">
+        <p class="mt">${esc(t)}</p>
+        <div class="hear">${sayBtn(t, t, 'xl')}<span>Hear it</span></div>
+        ${ui.typedWarn ? `<p class="warn" role="alert">${esc(ui.typedWarn)}</p>` : ''}
+        <button type="button" class="big t${ui.search}" data-act="use-typed">Pick this movie</button>
+      </div>
+    </div>`;
+  }
+
+  // With a search key: a way out when search can't find the movie.
+  function useTyped() {
+    const t = cleanTitle(ui.q);
+    if (!t) return '';
+    return `<div class="use-typed">
+      ${ui.typedWarn ? `<p class="warn" role="alert">${esc(ui.typedWarn)}</p>` : ''}
+      <button type="button" class="ghost" data-act="use-typed">Can't find it? Just use “${esc(t)}”</button>
+    </div>`;
   }
 
   function resultTile(r) {
@@ -504,8 +547,8 @@
               <input class="field" id="name${i}" value="${esc(state.names[i])}" placeholder="${i === 0 ? 'Your name' : 'Name'}" maxlength="20" autocomplete="off"></label>`).join('')}
           </fieldset>
           <fieldset>
-            <legend>Movie search key</legend>
-            <p class="help">Movie search uses OMDb, which has IMDb's movie info and posters. Get a free key at
+            <legend>Movie posters and search (optional)</legend>
+            <p class="help">Leave this empty to just type movie names. For posters, search and ratings, get a free OMDb key (it uses IMDb's movie info) at
               <a href="${KEY_URL}" target="_blank" rel="noopener">omdbapi.com</a>: choose the free plan, then click the link in the email they send to turn the key on. Paste it here.</p>
             <div class="keyrow">
               <label class="sr" for="apikey">OMDb key</label>
@@ -549,8 +592,8 @@
       e.preventDefault();
       clearTimeout(searchTimer);
       ui.q = q.value;
-      if (q.value.trim()) runSearch(q.value, 1);
-      q.blur(); // closes the keyboard so the posters show
+      if (hasKey() && q.value.trim()) runSearch(q.value, 1);
+      q.blur(); // closes the keyboard so the posters or title card show
     });
   }
 
@@ -677,13 +720,25 @@
 
   function goTop() { window.scrollTo(0, 0); }
 
+  function pickMovie(m) {
+    const i = ui.search;
+    state.picks[i] = { id: m.id, title: m.title, year: m.year || '', poster: m.poster || 'N/A', rated: m.rated || '', runtime: m.runtime || '' };
+    save();
+    say(`${name(i)} picked ${m.title}!`);
+    ui.detail = null;
+    ui.search = null;
+    ui.typedWarn = '';
+    render();
+    goTop();
+  }
+
   const actions = {
     'open-settings'() { ui.settings = true; renderLayer(); },
     'close-settings'() { ui.settings = false; renderLayer(); },
 
     pick(el) {
-      if (!state.apiKey) { ui.settings = true; renderLayer(); return; }
       ui.search = Number(el.dataset.i);
+      ui.typedWarn = '';
       ui.q = '';
       ui.results = [];
       ui.status = 'idle';
@@ -696,22 +751,25 @@
       const q = $('#q');
       q.value = el.dataset.q;
       ui.q = q.value;
+      ui.typedWarn = '';
       clearTimeout(searchTimer);
-      runSearch(q.value, 1);
+      if (hasKey()) runSearch(q.value, 1); else paintResults();
     },
     more() { runSearch(ui.q, ui.page + 1); },
     detail(el) { openDetail(el.dataset.id); },
     'close-detail'() { ui.detail = null; renderLayer(); },
-    choose() {
-      const d = ui.detail;
-      const i = ui.search;
-      state.picks[i] = { id: d.id, title: d.title, year: d.year, poster: d.poster, rated: d.rated || '', runtime: d.runtime || '' };
-      save();
-      say(`${name(i)} picked ${d.title}!`);
-      ui.detail = null;
-      ui.search = null;
-      render();
-      goTop();
+    choose() { pickMovie(ui.detail); },
+    'use-typed'() {
+      const t = cleanTitle(ui.q);
+      if (!t) return;
+      const id = 'typed:' + t.toLowerCase();
+      const by = pickerOf(id);
+      if (by >= 0 && by !== ui.search) {
+        ui.typedWarn = `${name(by)} already picked ${t}. Choose a different movie.`;
+        paintResults();
+        return;
+      }
+      pickMovie({ id, title: t, year: '', poster: 'N/A' });
     },
 
     'start-vote'() {
@@ -829,6 +887,7 @@
     e.preventDefault();
     for (let i = 0; i < PEOPLE; i++) state.names[i] = $('#name' + i).value.trim();
     state.apiKey = $('#apikey').value.trim();
+    state.setupDone = true;
     ui.settings = false;
     save();
     render();
@@ -846,7 +905,7 @@
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || !img.classList.contains('poster')) return;
     const div = document.createElement('div');
-    div.className = img.className + ' nopic';
+    div.className = img.className + ' nopic ' + tint(img.dataset.title);
     const span = document.createElement('span');
     span.textContent = img.dataset.title || '';
     div.appendChild(span);
