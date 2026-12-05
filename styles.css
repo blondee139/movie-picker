@@ -1,7 +1,7 @@
 /* VOICE   occasion for kids: bright, friendly, giant buttons, few words
    IDEA    a cinema snack bar: popcorn-box stripes, posters on the wall, a ticket for the winner
    PICTURE the four picks as big poster tiles; a 1st-to-4th podium list to drag; the winner's ticket
-   COLOUR  white ground, popcorn red, butter yellow for sound and gold; one colour + shape per person; night is deep plum
+   COLOUR  white ground, popcorn red, butter yellow for sound and gold; one colour + emoji per person; night is deep plum
    TYPE    Fredoka (rounded display) + Nunito (text)
    LAYOUT  2x2 people grid on tablet and laptop, one column under 560px; ranking is one column */
 
@@ -15,14 +15,20 @@
   --red: #e3323b;
   --butter: #ffc83d;
   --butter-ink: #3a2a00;
-  --p0: #ee6418;
+  /* People: Mommy purple, Daddy blue, Logan red, Dylan yellow. p = the colour, d = text in that colour, s = soft tint */
+  --p0: #8a4fef;
   --p1: #2a72e8;
-  --p2: #138a50;
-  --p3: #8547ec;
-  --s0: #fff0e6;
+  --p2: #e0262f;
+  --p3: #f5b800;
+  --d0: #6a2dd6;
+  --d1: #1d5bc9;
+  --d2: #b81d24;
+  --d3: #7a5a00;
+  --s0: #f1e8ff;
   --s1: #e8f1ff;
-  --s2: #e3f6ec;
-  --s3: #f2eaff;
+  --s2: #ffdcd6;
+  --s3: #fff3c9;
+  --ok: #138a50;
   --gold: #f2b400;
   --silver: #8f9bad;
   --bronze: #c2702f;
@@ -33,14 +39,16 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
     --bg: #17121f; --ink: #f5f1fb; --muted: #bdb5cc; --line: #342b42; --surface: #221b2d; --card: #261e32;
-    --s0: #3b2416; --s1: #172a47; --s2: #11352a; --s3: #2c1d48;
+    --s0: #2d1d4a; --s1: #172a47; --s2: #44191a; --s3: #3b300c;
+    --d0: #bb98ff; --d1: #84b1ff; --d2: #ff8080; --d3: #ffd23f; --ok: #4cd08a;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
     color-scheme: dark;
   }
 }
 :root[data-theme=dark] {
   --bg: #17121f; --ink: #f5f1fb; --muted: #bdb5cc; --line: #342b42; --surface: #221b2d; --card: #261e32;
-  --s0: #3b2416; --s1: #172a47; --s2: #11352a; --s3: #2c1d48;
+  --s0: #2d1d4a; --s1: #172a47; --s2: #44191a; --s3: #3b300c;
+  --d0: #bb98ff; --d1: #84b1ff; --d2: #ff8080; --d3: #ffd23f; --ok: #4cd08a;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
   color-scheme: dark;
 }
@@ -82,7 +90,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(4vw, 16px) 56px; }
 .big.t0 { background: var(--p0); color: #fff; }
 .big.t1 { background: var(--p1); color: #fff; }
 .big.t2 { background: var(--p2); color: #fff; }
-.big.t3 { background: var(--p3); color: #fff; }
+.big.t3 { background: var(--p3); color: #3a2a00; }
 .ghost { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); font-weight: 800; }
 .link { background: none; border: 0; color: var(--muted); text-decoration: underline; min-height: 44px; font-weight: 800; padding: 8px; }
 .danger { color: var(--red); }
@@ -101,15 +109,16 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(4vw, 16px) 56px; }
 .no-speech .say { display: none; }
 
 /* Avatars: one colour and one shape per person, so non-readers can find themselves */
-.av { --c: var(--p0); width: 52px; height: 52px; border-radius: 50%; background: var(--c); color: #fff; display: inline-grid; place-items: center; flex: none; }
-.av svg { width: 58%; height: 58%; }
+/* A white circle with a thick ring in the person's colour, so every emoji stays clear. */
+.av { --c: var(--p0); width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 4px solid var(--c); display: inline-grid; place-items: center; flex: none; font-size: 25px; line-height: 1; }
+.emo { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .av0 { --c: var(--p0); }
 .av1 { --c: var(--p1); }
 .av2 { --c: var(--p2); }
 .av3 { --c: var(--p3); }
-.av.xs { width: 26px; height: 26px; }
-.av.sm { width: 40px; height: 40px; }
-.av.xl { width: 120px; height: 120px; box-shadow: 0 0 0 8px var(--bg); }
+.av.xs { width: 26px; height: 26px; border-width: 2px; font-size: 13px; }
+.av.sm { width: 40px; height: 40px; border-width: 3px; font-size: 19px; }
+.av.xl { width: 128px; height: 128px; border-width: 8px; font-size: 64px; box-shadow: 0 0 0 8px var(--bg); }
 
 /* Posters */
 .poster { background: var(--surface); object-fit: cover; }
@@ -121,6 +130,10 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(4vw, 16px) 56px; }
 .nc3 { background: linear-gradient(160deg, #8547ec, #4a2196); }
 .nc4 { background: linear-gradient(160deg, #ee6418, #9a3508); }
 .nc5 { background: linear-gradient(160deg, #0f8b9c, #0a4c57); }
+.pc0 { background: linear-gradient(160deg, #9b62f7, #5424ad); }
+.pc1 { background: linear-gradient(160deg, #2a72e8, #173f8a); }
+.pc2 { background: linear-gradient(160deg, #e8343c, #8a1520); }
+.pc3 { background: linear-gradient(160deg, #ffd84a, #e3a400); color: #3a2a00; }
 
 /* Setup card */
 .setup { background: var(--butter); color: var(--butter-ink); border-radius: 20px; padding: 18px 20px; margin: 6px 0 22px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
@@ -134,13 +147,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(4vw, 16px) 56px; }
 .intro p { color: var(--muted); margin-top: 6px; max-width: 60ch; }
 .who-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 560px) { .who-grid { grid-template-columns: minmax(0, 1fr); } }
-.who { --sx: var(--s0); --px: var(--p0); background: var(--sx); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.who.t1 { --sx: var(--s1); --px: var(--p1); }
-.who.t2 { --sx: var(--s2); --px: var(--p2); }
-.who.t3 { --sx: var(--s3); --px: var(--p3); }
+.who { --sx: var(--s0); --px: var(--p0); --dx: var(--d0); background: var(--sx); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.who.t1 { --sx: var(--s1); --px: var(--p1); --dx: var(--d1); }
+.who.t2 { --sx: var(--s2); --px: var(--p2); --dx: var(--d2); }
+.who.t3 { --sx: var(--s3); --px: var(--p3); --dx: var(--d3); }
 .who-head { display: flex; align-items: center; gap: 12px; }
 .who-head h2 { font-size: 30px; margin-right: auto; overflow-wrap: anywhere; }
-.pick-btn { flex: 1; min-height: 176px; border: 3px dashed var(--px); border-radius: 16px; background: var(--card); color: var(--px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font: 600 23px var(--display); }
+.pick-btn { flex: 1; min-height: 176px; border: 3px dashed var(--px); border-radius: 16px; background: var(--card); color: var(--dx); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font: 600 23px var(--display); }
 .pick-btn svg { width: 48px; height: 48px; }
 .who-pick { display: flex; gap: 14px; align-items: stretch; flex: 1; }
 .who-pick .poster { width: 118px; aspect-ratio: 2 / 3; border-radius: 12px; flex: none; box-shadow: var(--shadow); }
@@ -211,7 +224,7 @@ legend { font: 600 20px var(--display); margin-bottom: 10px; padding: 0; }
 .help a { color: var(--p1); font-weight: 800; }
 .keyrow { display: flex; gap: 8px; }
 .keystatus { min-height: 1.5em; margin-top: 8px; font-weight: 800; }
-.keystatus.ok { color: var(--p2); }
+.keystatus.ok { color: var(--ok); }
 .keystatus.bad { color: var(--red); }
 .confirm p { margin: 10px 0 18px; }
 
@@ -228,7 +241,7 @@ legend { font: 600 20px var(--display); margin-bottom: 10px; padding: 0; }
 .vchip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid transparent; background: none; padding: 8px 10px; border-radius: 16px; font-weight: 800; min-width: 80px; }
 .vchip.cur { border-color: var(--ink); background: var(--card); }
 .vchip[disabled] { cursor: default; }
-.vchip .chk { position: absolute; top: 2px; right: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--p2); color: #fff; display: grid; place-items: center; border: 2px solid var(--bg); }
+.vchip .chk { position: absolute; top: 2px; right: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; border: 2px solid var(--bg); }
 .vchip .chk svg { width: 14px; height: 14px; }
 
 /* Voting: drag to rank */

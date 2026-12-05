@@ -5,18 +5,14 @@
   const S = window.Scoring;
   const STORE = 'friday-movie-night-v1';
   const PEOPLE = 4;
-  const PERSON_TINT = ['nc4', 'nc1', 'nc2', 'nc3']; // orange, blue, green, purple
+  const PERSON_TINT = ['pc0', 'pc1', 'pc2', 'pc3']; // purple, blue, red, yellow
   const IDEAS = ['Toy Story', 'Moana', 'Paddington', 'Kung Fu Panda', 'Frozen', 'Spider-Man', 'Cars', 'The Lego Movie'];
   const KEY_URL = 'https://www.omdbapi.com/apikey.aspx';
 
   /* ---------- Icons ---------- */
 
-  const SHAPES = [
-    'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z', // star
-    'M13.6 2L4.5 13.4h6.3L9.6 22l9.9-11.6h-6.4z', // bolt
-    'M12 20.8s-7.6-4.6-9.5-9.1C1.1 8.4 3.1 4.8 6.7 4.8c2.1 0 3.6 1.2 4.3 2.6.7-1.4 2.2-2.6 4.3-2.6 3.6 0 5.6 3.6 4.2 6.9-1.9 4.5-9.5 9.1-9.5 9.1z', // heart
-    'M19.8 14.6A8.4 8.4 0 0 1 9.4 4.2 8.4 8.4 0 1 0 19.8 14.6z', // moon
-  ];
+  // Each person's picture, in seat order: Mommy, Daddy, Logan, Dylan.
+  const AVATARS = ['❤️', '🚀', '🏈', '🦕'];
   const ICON = {
     speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.5 9.2v5.6h3.8l5.2 4.2V5L7.3 9.2z"/><path d="M15.6 8.9a4.4 4.4 0 0 1 0 6.2M18.3 6.3a8.1 8.1 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -29,7 +25,7 @@
   /* ---------- State ---------- */
 
   const blank = () => ({
-    names: ['', 'Bryan', 'Logan', 'Dylan'],
+    names: ['Mommy', 'Daddy', 'Logan', 'Dylan'],
     apiKey: '',
     picks: [null, null, null, null], // { id, title, year, poster, rated }
     phase: 'pick', // pick | vote | results
@@ -39,6 +35,7 @@
     result: null,
     revealed: false,
     setupDone: false,
+    namesV2: false,
   });
 
   function load() {
@@ -55,6 +52,12 @@
     if (!['pick', 'vote', 'results'].includes(s.phase)) s.phase = 'pick';
     if (s.phase !== 'pick' && s.picks.some(p => !p)) s.phase = 'pick';
     if (s.apiKey) s.setupDone = true;
+    // One time: devices still showing the first names (blank and Bryan) switch to Mommy and Daddy.
+    if (!s.namesV2) {
+      if (!String(s.names[0] || '').trim()) s.names[0] = 'Mommy';
+      if (s.names[1] === 'Bryan') s.names[1] = 'Daddy';
+      s.namesV2 = true;
+    }
     return s;
   }
   function save() {
@@ -103,7 +106,7 @@
   }
 
   function avatar(i, size) {
-    return `<span class="av av${i} ${size || ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${SHAPES[i]}"/></svg></span>`;
+    return `<span class="av av${i} ${size || ''}" aria-hidden="true"><span class="emo">${AVATARS[i]}</span></span>`;
   }
 
   function sayBtn(text, label, size) {
@@ -400,7 +403,7 @@
         <ol class="places" aria-hidden="true">${[0, 1, 2, 3].map(p => `<li class="place p${p}">${p + 1}<span>${S.ordinal(p).slice(-2)}</span></li>`).join('')}</ol>
         <ul class="rlist" id="rlist" aria-label="Your ranking. Focus a movie and use the up and down arrow keys to move it.">${rankCards()}</ul>
       </div>
-      <div class="rank-done"><button type="button" class="big go" data-act="done-rank">Done!</button></div>
+      <div class="rank-done"><button type="button" class="big go t${v}" data-act="done-rank">Done!</button></div>
     </section>`;
   }
 
@@ -435,7 +438,7 @@
     const by = pickerOf(r.winner);
     const voters = state.ballots.filter(Boolean).length;
     const maxPoints = PEOPLE * voters;
-    const colors = ['var(--red)', 'var(--butter)', 'var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p0)'];
+    const colors = ['var(--red)', 'var(--butter)', 'var(--p0)', 'var(--p1)', 'var(--p3)', '#fff'];
     let seed = 7;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const confetti = Array.from({ length: 28 }, (_, k) =>
@@ -544,7 +547,7 @@
           <fieldset>
             <legend>Who's watching</legend>
             ${[0, 1, 2, 3].map(i => `<label class="nrow" for="name${i}">${avatar(i, 'sm')}<span class="sr">Name ${i + 1}</span>
-              <input class="field" id="name${i}" value="${esc(state.names[i])}" placeholder="${i === 0 ? 'Your name' : 'Name'}" maxlength="20" autocomplete="off"></label>`).join('')}
+              <input class="field" id="name${i}" value="${esc(state.names[i])}" placeholder="Name" maxlength="20" autocomplete="off"></label>`).join('')}
           </fieldset>
           <fieldset>
             <legend>Movie posters and search (optional)</legend>
