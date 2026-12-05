@@ -3,6 +3,7 @@
   'use strict';
 
   const S = window.Scoring;
+  const LIB = window.Library;
   const STORE = 'friday-movie-night-v1';
   const PEOPLE = 4;
   const PERSON_TINT = ['pc0', 'pc1', 'pc2', 'pc3']; // purple, blue, red, yellow
@@ -36,6 +37,8 @@
     revealed: false,
     setupDone: false,
     namesV2: false,
+    library: [], // the family's lists: see library.js
+    recorded: null, // tonight's winner as added to Watched, so Vote again can take it back
   });
 
   function load() {
@@ -52,6 +55,8 @@
     if (!['pick', 'vote', 'results'].includes(s.phase)) s.phase = 'pick';
     if (s.phase !== 'pick' && s.picks.some(p => !p)) s.phase = 'pick';
     if (s.apiKey) s.setupDone = true;
+    s.library = Array.isArray(s.library) ? s.library.map(LIB.clean).filter(Boolean) : [];
+    if (!s.recorded || typeof s.recorded !== 'object') s.recorded = null;
     // One time: devices still showing the first names (blank and Bryan) switch to Mommy and Daddy.
     if (!s.namesV2) {
       if (!String(s.names[0] || '').trim()) s.names[0] = 'Mommy';
@@ -78,6 +83,10 @@
     confirm: null,
     order: null, // the current voter's working order
     typedWarn: '',
+    view: null, // null (movie night) | 'lists' | 'add'
+    listTab: 'want',
+    adder: null, // who is adding to Want to watch
+    confettiShown: false,
   };
 
   /* ---------- Helpers ---------- */
@@ -91,6 +100,19 @@
   const real = v => v && v !== 'N/A';
   const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
   const hasKey = () => !!(state.apiKey || '').trim();
+  const entry = id => LIB.find(state.library, id);
+  const onWant = id => { const e = entry(id); return !!(e && e.want); };
+  const tcls = i => (i == null || i < 0 ? 'go' : 't' + i);
+  const adding = () => ui.view === 'add';
+  const typedId = t => 'typed:' + t.toLowerCase();
+  // List movies are coloured for whoever picked them tonight, else whoever added them.
+  // On the pick screen a saved movie takes tonight's picker's colour; in Lists it keeps the colour of whoever added it.
+  const libPoster = (e, tonight) => Object.assign({}, e, { who: tonight && pickerOf(e.id) >= 0 ? pickerOf(e.id) : e.by == null ? -1 : e.by });
+  const shortDate = d => {
+    const [y, m, day] = String(d).split('-').map(Number);
+    return new Date(y, m - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  };
+  const standalone = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   const cleanTitle = q => String(q || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   // A title card colour that stays the same for the same movie.
   const tint = title => {
@@ -245,13 +267,16 @@
 
   function render() {
     const app = $('#app');
-    if (state.phase === 'pick') app.innerHTML = ui.search === null ? homeView() : searchView();
+    if (ui.view === 'lists') app.innerHTML = listsView();
+    else if (ui.view === 'add') app.innerHTML = searchView();
+    else if (state.phase === 'pick') app.innerHTML = ui.search === null ? homeView() : searchView();
     else if (state.phase === 'vote') app.innerHTML = state.ready ? rankView() : passView();
     else app.innerHTML = state.revealed && state.result ? resultsView() : allVotedView();
 
-    document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('on', li.dataset.step === state.phase));
-    if (state.phase === 'pick' && ui.search !== null) bindSearch();
-    if (state.phase === 'vote' && state.ready) bindRank();
+    document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('on', !ui.view && li.dataset.step === state.phase));
+    $('#lists-btn').classList.toggle('on', !!ui.view);
+    if (adding() || (!ui.view && state.phase === 'pick' && ui.search !== null)) bindSearch();
+    if (!ui.view && state.phase === 'vote' && state.ready) bindRank();
     renderLayer();
   }
 
@@ -296,18 +321,26 @@
   }
 
   function searchView() {
-    const i = ui.search;
+    const add = adding();
+    const i = add ? ui.adder : ui.search;
+    const help = add ? 'Type the name of a movie you want to watch someday.'
+      : hasKey() ? 'Type the name of a movie, then tap the speaker on a poster to hear it.' : 'Type the name of a movie, then tap Pick this movie.';
+    const adders = add ? `<div class="adder" role="group" aria-label="Who wants to watch it?">
+        <span>Who wants it?</span>
+        ${[0, 1, 2, 3].map(k => `<button type="button" class="vchip ${ui.adder === k ? 'cur' : ''}" data-act="set-adder" data-i="${k}" aria-pressed="${ui.adder === k}">${avatar(k, 'sm')}<span>${esc(name(k))}</span></button>`).join('')}
+      </div>` : '';
     return `<section class="search">
       <div class="search-bar">
-        <button type="button" class="icon-btn" data-act="close-search" aria-label="Back">${ICON.back}</button>
-        ${avatar(i, 'sm')}
-        <h1>${esc(name(i))}'s pick</h1>
-        ${sayBtn(hasKey() ? 'Type the name of a movie, then tap the speaker on a poster to hear it.' : 'Type the name of a movie, then tap Pick this movie.', 'how to pick')}
+        <button type="button" class="icon-btn" data-act="${add ? 'close-add' : 'close-search'}" aria-label="Back">${ICON.back}</button>
+        ${add ? '<span class="emo big-emo" aria-hidden="true">🍿</span>' : avatar(i, 'sm')}
+        <h1>${add ? 'Add to Want to watch' : `${esc(name(i))}'s pick`}</h1>
+        ${sayBtn(help, 'how to pick')}
       </div>
+      ${adders}
       <form class="sbox" id="sform" role="search">
         ${hasKey() ? ICON.search : ''}
         <input id="q" type="search" placeholder="Type a movie name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="${hasKey() ? 'search' : 'done'}" aria-label="Movie name" value="${esc(ui.q)}">
-        ${hasKey() ? `<button type="submit" class="big go-btn t${i}">Find</button>` : ''}
+        ${hasKey() ? `<button type="submit" class="big go-btn ${tcls(i)}">Find</button>` : ''}
       </form>
       <div id="results">${resultsHtml()}</div>
     </section>`;
@@ -315,8 +348,9 @@
 
   function resultsHtml() {
     const ideas = `<div class="ideas"><span>Ideas:</span>${IDEAS.map(t => `<button type="button" class="chip" data-act="idea" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
-    if (!hasKey()) return typedHtml(ideas);
-    if (ui.status === 'idle') return ideas + '<p class="msg">Search for any movie. Tap the yellow speaker to hear a title.</p>';
+    const shelves = adding() ? '' : shelvesHtml();
+    if (!hasKey()) return typedHtml(ideas, shelves);
+    if (ui.status === 'idle') return shelves + ideas + '<p class="msg">Search for any movie. Tap the yellow speaker to hear a title.</p>';
     if (ui.status === 'loading') return `<div class="grid" aria-label="Looking for movies">${'<div class="skel"></div>'.repeat(8)}</div>`;
     if (ui.status === 'hint') return `<p class="msg" role="status">${esc(ui.message)}</p>${useTyped()}${ideas}`;
     if (ui.status === 'error') return `<p class="msg" role="alert">${esc(ui.message)}</p>${useTyped()}`;
@@ -326,17 +360,52 @@
   }
 
   // No search key: the typed name becomes the movie, shown on a title card.
-  function typedHtml(ideas) {
+  function typedHtml(ideas, shelves) {
     const t = cleanTitle(ui.q);
-    if (!t) return ideas + '<p class="msg">Type the name of a movie. Tap the yellow speaker to hear it.</p>';
+    if (!t) return shelves + ideas + '<p class="msg">Type the name of a movie. Tap the yellow speaker to hear it.</p>';
+    const id = typedId(t);
+    const buttons = adding()
+      ? onWant(id) ? `<p class="warn">${esc(t)} is already on Want to watch.</p>`
+        : `<button type="button" class="big ${tcls(ui.adder)}" data-act="save-typed">Add to Want to watch</button>`
+      : `<button type="button" class="big t${ui.search}" data-act="use-typed">Pick this movie</button>${saveLater(id, 'typed')}`;
     return `<div class="typed">
-      ${poster({ title: t, poster: 'N/A', who: ui.search })}
+      ${poster({ title: t, poster: 'N/A', who: adding() ? (ui.adder == null ? -1 : ui.adder) : ui.search })}
       <div class="typed-body">
         <p class="mt">${esc(t)}</p>
         <div class="hear">${sayBtn(t, t, 'xl')}<span>Hear it</span></div>
         ${ui.typedWarn ? `<p class="warn" role="alert">${esc(ui.typedWarn)}</p>` : ''}
-        <button type="button" class="big t${ui.search}" data-act="use-typed">Pick this movie</button>
+        <div class="row">${buttons}</div>
       </div>
+    </div>`;
+  }
+
+  // While picking: keep a movie for another night.
+  function saveLater(id, kind) {
+    return onWant(id)
+      ? '<p class="saved">🍿 On Want to watch</p>'
+      : `<button type="button" class="ghost" data-act="save-${kind}">🍿 Save for later</button>`;
+  }
+
+  // While picking: the family's lists, ready to tap.
+  function shelvesHtml() {
+    const v = LIB.lists(state.library);
+    const shelf = (label, emo, list) => !list.length ? '' : `<section class="shelf">
+        <h2><span class="emo" aria-hidden="true">${emo}</span> ${label}</h2>
+        <div class="shelf-row">${list.map(shelfCard).join('')}</div>
+      </section>`;
+    return shelf('Want to watch', '🍿', v.want) + shelf('Favorites', '❤️', v.fav.filter(e => !e.want));
+  }
+
+  function shelfCard(e) {
+    const by = pickerOf(e.id);
+    return `<div class="tile">
+      <button type="button" class="tile-main" data-act="lib-detail" data-id="${esc(e.id)}">
+        ${poster(libPoster(e, true))}
+        <span class="tt">${esc(e.title)}</span>
+        ${e.year ? `<span class="ty">${esc(e.year)}</span>` : ''}
+      </button>
+      ${sayBtn(e.title, e.title)}
+      ${by >= 0 ? `<span class="taken">${avatar(by, 'xs')}${esc(name(by))}</span>` : ''}
     </div>`;
   }
 
@@ -346,13 +415,17 @@
     if (!t) return '';
     return `<div class="use-typed">
       ${ui.typedWarn ? `<p class="warn" role="alert">${esc(ui.typedWarn)}</p>` : ''}
-      <button type="button" class="ghost" data-act="use-typed">Can't find it? Just use “${esc(t)}”</button>
+      ${adding()
+        ? onWant(typedId(t)) ? '' : `<button type="button" class="ghost" data-act="save-typed">Can't find it? Just add “${esc(t)}”</button>`
+        : `<button type="button" class="ghost" data-act="use-typed">Can't find it? Just use “${esc(t)}”</button>`}
     </div>`;
   }
 
   function resultTile(r) {
     const by = pickerOf(r.id);
-    const taken = by >= 0 ? `<span class="taken">${avatar(by, 'xs')}${esc(name(by))}</span>` : '';
+    const taken = adding()
+      ? onWant(r.id) ? '<span class="taken">🍿 On the list</span>' : ''
+      : by >= 0 ? `<span class="taken">${avatar(by, 'xs')}${esc(name(by))}</span>` : '';
     return `<div class="tile">
       <button type="button" class="tile-main" data-act="detail" data-id="${esc(r.id)}">
         ${poster(r)}
@@ -361,6 +434,48 @@
       </button>
       ${sayBtn(r.title, r.title)}
       ${taken}
+    </div>`;
+  }
+
+  function listsView() {
+    const v = LIB.lists(state.library);
+    const tabs = [['want', '🍿', 'Want to watch'], ['fav', '❤️', 'Favorites'], ['watched', '✅', 'Watched']];
+    const tab = ui.listTab;
+    const items = v[tab];
+    const empty = {
+      want: 'Nothing here yet. Add movies you want to see someday, or tap Save for later while picking.',
+      fav: 'Tap the white heart on any movie to make it a favorite.',
+      watched: 'Each movie night winner shows up here with the date you watched it.',
+    }[tab];
+    const tip = standalone() ? '' : '<p class="tip">Tip: add Movie Night to the Home Screen (tap Share, then Add to Home Screen) so Safari keeps your lists safe. You can also copy a backup in Settings.</p>';
+    return `<section class="lists">
+      <div class="search-bar">
+        <button type="button" class="icon-btn" data-act="close-lists" aria-label="Back">${ICON.back}</button>
+        <h1>Our movie lists</h1>
+        <button type="button" class="big go add-btn" data-act="open-add">${ICON.plus}<span>Add a movie</span></button>
+      </div>
+      <div class="tabs" role="tablist">${tabs.map(([k, emo, label]) => `<button type="button" role="tab" class="tab ${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-act="list-tab" data-tab="${k}" data-label="${label}">
+          <span class="emo" aria-hidden="true">${emo}</span><span>${label}</span><b>${v[k].length}</b></button>`).join('')}</div>
+      ${items.length ? `<div class="grid">${items.map(e => libTile(e, tab)).join('')}</div>` : `<p class="msg">${empty}</p>`}
+      ${tip}
+    </section>`;
+  }
+
+  function libTile(e, tab) {
+    const sub = tab === 'watched' ? 'Watched ' + shortDate(e.watchedOn) : e.year;
+    const heart = `<button type="button" class="heart ${e.fav ? 'on' : ''}" data-act="fav" data-id="${esc(e.id)}" aria-pressed="${e.fav}" aria-label="${e.fav ? 'Take off favorites' : 'Make a favorite'}: ${esc(e.title)}">${e.fav ? '❤️' : '🤍'}</button>`;
+    let extra = '';
+    if (tab === 'want') extra = `<button type="button" class="lib-btn" data-act="remove-want" data-id="${esc(e.id)}">Remove</button>`;
+    if (tab === 'watched') extra = e.want ? '<span class="saved">🍿 On the list</span>' : `<button type="button" class="lib-btn" data-act="watch-again" data-id="${esc(e.id)}">Watch again</button>`;
+    return `<div class="tile">
+      <button type="button" class="tile-main" data-say="${esc(e.title)}" aria-label="Hear ${esc(e.title)}">
+        ${poster(libPoster(e))}
+        <span class="tt">${esc(e.title)}</span>
+        ${sub ? `<span class="ty">${esc(sub)}</span>` : ''}
+      </button>
+      ${sayBtn(e.title, e.title)}
+      ${e.by != null ? `<span class="taken">${avatar(e.by, 'xs')}${esc(name(e.by))}</span>` : ''}
+      <div class="lib-actions">${heart}${extra}</div>
     </div>`;
   }
 
@@ -468,16 +583,26 @@
         <ol>${b.map(id => `<li>${esc(movie(id).title)}</li>`).join('')}</ol>
       </div>`).join('');
 
+    const we = entry(w.id);
+    const isFav = !!(we && we.fav);
+    const favBtn = `<button type="button" class="ghost tk-fav" data-act="fav" data-id="${esc(w.id)}" aria-pressed="${isFav}">${isFav ? '❤️ A family favorite!' : '🤍 Make it a favorite'}</button>`;
+    const others = r.results.slice(1).map(x => x.id);
+    const saveOthers = others.every(onWant)
+      ? '<p class="saved">🍿 The other movies are saved for next time</p>'
+      : '<button type="button" class="ghost" data-act="save-others">🍿 Save the other movies for next time</button>';
+    const party = !ui.confettiShown;
+    ui.confettiShown = true;
+
     return `<section class="win">
-        <div class="confetti" aria-hidden="true">${confetti}</div>
-        <div class="ticket">
+        ${party ? `<div class="confetti" aria-hidden="true">${confetti}</div>` : ''}
+        <div class="ticket ${party ? '' : 'calm'}">
           ${poster(w, 'hero')}
           <div class="tk-body">
             <p class="tk-label">Tonight's movie is</p>
             <h1>${esc(w.title)}</h1>
             <p class="tk-meta">${metaLine(w)}</p>
             <p class="tk-by">${avatar(by, 'xs')}Picked by ${esc(name(by))}</p>
-            ${sayBtn("Tonight's movie is " + w.title + '!', 'the winner', 'xl')}
+            <div class="row">${sayBtn("Tonight's movie is " + w.title + '!', 'the winner', 'xl')}${favBtn}</div>
           </div>
         </div>
         ${tie ? `<p class="tie">${tie}</p>` : ''}
@@ -486,6 +611,7 @@
         <h2>The scores</h2>
         <ol class="scores">${rows}</ol>
         <p class="how">Each vote gives 4 points for 1st place, 3 for 2nd, 2 for 3rd and 1 for 4th.</p>
+        <div class="save-row">${saveOthers}</div>
         <details>
           <summary>How everyone voted</summary>
           <div class="ballots">${ballots}</div>
@@ -505,7 +631,7 @@
     let html = '';
     if (ui.confirm) html = confirmSheet();
     else if (ui.settings) html = settingsSheet();
-    else if (ui.detail && ui.search !== null) html = detailSheet();
+    else if (ui.detail) html = detailSheet();
     if (html === layerHtml) return;
     layerHtml = html;
     layer.innerHTML = html;
@@ -518,11 +644,18 @@
     const me = ui.search;
     const by = pickerOf(d.id);
     const plot = real(d.plot) ? `<p class="plot">${esc(d.plot)}</p>` : d.loading ? '<p class="plot muted">Getting the details…</p>' : '';
-    const action = by >= 0 && by !== me
-      ? `<p class="warn">${esc(name(by))} already picked this one. Choose a different movie.</p>`
-      : by === me
-        ? `<p class="warn">This is already ${esc(name(me))}'s pick.</p>`
-        : `<button type="button" class="big t${me}" data-act="choose" data-autofocus>Pick this movie</button>`;
+    let action;
+    if (adding()) {
+      action = onWant(d.id)
+        ? '<p class="warn">This one is already on Want to watch.</p>'
+        : `<button type="button" class="big ${tcls(ui.adder)}" data-act="save-detail" data-autofocus>Add to Want to watch</button>`;
+    } else {
+      action = by >= 0 && by !== me
+        ? `<p class="warn">${esc(name(by))} already picked this one. Choose a different movie.</p>`
+        : by === me
+          ? `<p class="warn">This is already ${esc(name(me))}'s pick.</p>`
+          : `<button type="button" class="big t${me}" data-act="choose" data-autofocus>Pick this movie</button>${saveLater(d.id, 'detail')}`;
+    }
     return `<div class="scrim" data-act="close-detail"></div>
       <div class="sheet detail" role="dialog" aria-modal="true" aria-labelledby="dt">
         ${poster(d, 'big')}
@@ -559,6 +692,15 @@
               <button type="button" class="ghost" data-act="test-key">Test</button>
             </div>
             <p id="keystatus" class="keystatus" role="status"></p>
+          </fieldset>
+          <fieldset>
+            <legend>Backup</legend>
+            <p class="help">Your lists are saved on this device only. Now and then, tap Copy backup and paste it into Notes. To bring lists back, paste a backup below and tap Restore.</p>
+            <div class="keyrow"><button type="button" class="ghost" data-act="copy-backup">Copy backup</button></div>
+            <label class="sr" for="restore">Paste a backup</label>
+            <textarea class="field" id="restore" rows="3" placeholder="Paste a backup here" spellcheck="false" autocapitalize="off"></textarea>
+            <div class="keyrow"><button type="button" class="ghost" data-act="restore-backup">Restore</button></div>
+            <p id="backupstatus" class="keystatus" role="status"></p>
           </fieldset>
           <div class="row end">
             <button type="button" class="link danger" data-act="new-night">Start over</button>
@@ -723,6 +865,36 @@
 
   function goTop() { window.scrollTo(0, 0); }
 
+  function addToWant(m, by) {
+    const e = LIB.add(state.library, m, by == null || by < 0 ? null : by, Date.now());
+    save();
+    return e;
+  }
+
+  // Back to the lists after adding a movie.
+  function finishAdd(title) {
+    ui.detail = null;
+    ui.view = 'lists';
+    ui.listTab = 'want';
+    searchSeq++;
+    render();
+    goTop();
+    say(`Added ${title} to Want to watch!`);
+  }
+
+  // Vote again: tonight's winner hasn't really been watched yet.
+  function undoTonight() {
+    if (state.recorded) LIB.undoWatched(state.library, state.recorded);
+    state.recorded = null;
+  }
+
+  function freshSearch() {
+    ui.typedWarn = '';
+    ui.q = '';
+    ui.results = [];
+    ui.status = 'idle';
+  }
+
   function pickMovie(m) {
     const i = ui.search;
     state.picks[i] = { id: m.id, title: m.title, year: m.year || '', poster: m.poster || 'N/A', rated: m.rated || '', runtime: m.runtime || '' };
@@ -741,10 +913,7 @@
 
     pick(el) {
       ui.search = Number(el.dataset.i);
-      ui.typedWarn = '';
-      ui.q = '';
-      ui.results = [];
-      ui.status = 'idle';
+      freshSearch();
       render();
       goTop();
       $('#q').focus();
@@ -773,6 +942,93 @@
         return;
       }
       pickMovie({ id, title: t, year: '', poster: 'N/A' });
+    },
+
+    'lib-detail'(el) {
+      const e = entry(el.dataset.id);
+      if (!e) return;
+      ui.detail = Object.assign({}, e, { loading: false, who: libPoster(e, true).who });
+      renderLayer();
+    },
+    'save-detail'() {
+      const d = ui.detail;
+      if (adding()) { addToWant(d, ui.adder); finishAdd(d.title); return; }
+      addToWant(d, ui.search);
+      renderLayer();
+      paintResults();
+      say(`Saved ${d.title} for later!`);
+    },
+    'save-typed'() {
+      const t = cleanTitle(ui.q);
+      if (!t) return;
+      const m = { id: typedId(t), title: t, year: '', poster: 'N/A' };
+      if (adding()) { addToWant(m, ui.adder); finishAdd(t); return; }
+      addToWant(m, ui.search);
+      paintResults();
+      say(`Saved ${t} for later!`);
+    },
+
+    'open-lists'() { ui.view = 'lists'; ui.listTab = 'want'; ui.detail = null; render(); goTop(); },
+    'close-lists'() { ui.view = null; render(); goTop(); },
+    'list-tab'(el) {
+      ui.listTab = el.dataset.tab;
+      render();
+      say(el.dataset.label);
+    },
+    'open-add'() {
+      ui.view = 'add';
+      freshSearch();
+      render();
+      goTop();
+      $('#q').focus();
+    },
+    'close-add'() { ui.view = 'lists'; ui.detail = null; searchSeq++; render(); goTop(); },
+    'set-adder'(el) {
+      const i = Number(el.dataset.i);
+      ui.adder = ui.adder === i ? null : i;
+      render();
+      if (ui.adder === i) say(name(i));
+    },
+    fav(el) {
+      const id = el.dataset.id;
+      let e = entry(id);
+      if (!e) {
+        const m = movie(id);
+        if (!m) return;
+        e = LIB.add(state.library, m, pickerOf(id), Date.now());
+        e.want = false;
+      }
+      e.fav = !e.fav;
+      LIB.prune(state.library, e);
+      save();
+      render();
+      say(e.fav ? `${e.title} is a favorite!` : `${e.title} is off the favorites.`);
+    },
+    'remove-want'(el) {
+      const e = entry(el.dataset.id);
+      if (!e) return;
+      ask(`Remove ${e.title}?`, 'It comes off Want to watch. You can add it again anytime.', 'Remove', () => {
+        e.want = false;
+        LIB.prune(state.library, e);
+      });
+    },
+    'watch-again'(el) {
+      const e = entry(el.dataset.id);
+      if (!e) return;
+      e.want = true;
+      e.addedAt = Date.now();
+      save();
+      render();
+      say(`${e.title} is back on Want to watch!`);
+    },
+    'save-others'() {
+      state.result.results.slice(1).forEach(row => {
+        const m = movie(row.id);
+        if (m) LIB.add(state.library, m, pickerOf(row.id), Date.now());
+      });
+      save();
+      render();
+      say('Saved for next time!');
     },
 
     'start-vote'() {
@@ -818,6 +1074,7 @@
     },
     'back-to-picks'() {
       ask('Change the movies?', 'Any votes so far will be cleared.', 'Change movies', () => {
+        undoTonight();
         resetVotes();
         state.phase = 'pick';
       });
@@ -825,6 +1082,11 @@
     reveal() {
       state.result = S.tally(ids(), state.ballots);
       state.revealed = true;
+      // The winner goes on Watched (and off Want to watch) with today's date.
+      undoTonight();
+      const w = movie(state.result.winner);
+      state.recorded = LIB.markWatched(state.library, w, pickerOf(w.id), LIB.today(new Date()));
+      ui.confettiShown = false;
       save();
       render();
       goTop();
@@ -832,17 +1094,20 @@
     },
     'vote-again'() {
       ask('Vote again?', 'Same four movies, everybody ranks them again.', 'Vote again', () => {
+        undoTonight();
         resetVotes();
         state.phase = 'vote';
       });
     },
     'new-night'() {
-      ask('Start a new movie night?', 'This clears all four picks and the votes. Names and the search key stay.', 'Start over', () => {
+      ask('Start a new movie night?', 'This clears all four picks and the votes. Names, the search key and your lists stay.', 'Start over', () => {
         resetVotes();
+        state.recorded = null; // tonight's winner stays on Watched
         state.picks = [null, null, null, null];
         state.phase = 'pick';
         ui.settings = false;
         ui.search = null;
+        ui.view = null;
       });
     },
     'confirm-no'() { ui.confirm = null; renderLayer(); },
@@ -853,6 +1118,42 @@
       save();
       render();
       goTop();
+    },
+
+    async 'copy-backup'() {
+      const status = $('#backupstatus');
+      status.className = 'keystatus';
+      const text = LIB.backup(state.names, state.library);
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = `Copied a backup of ${plural(state.library.length, 'movie')}. Paste it into Notes to keep it safe.`;
+        status.classList.add('ok');
+      } catch (e) {
+        const box = $('#restore');
+        box.value = text;
+        box.select();
+        status.textContent = 'Copying was blocked, so the backup is in the box above. Select all of it and copy it.';
+        status.classList.add('bad');
+      }
+    },
+    'restore-backup'() {
+      const status = $('#backupstatus');
+      status.className = 'keystatus';
+      try {
+        const b = LIB.parseBackup($('#restore').value);
+        const added = LIB.merge(state.library, b.library);
+        if (b.names) {
+          state.names = b.names;
+          b.names.forEach((n, i) => { $('#name' + i).value = n; });
+        }
+        save();
+        $('#restore').value = '';
+        status.textContent = `Restored! ${plural(added, 'movie')} added to your lists.`;
+        status.classList.add('ok');
+      } catch (e) {
+        status.textContent = e.message;
+        status.classList.add('bad');
+      }
     },
 
     async 'test-key'() {
