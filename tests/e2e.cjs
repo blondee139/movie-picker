@@ -149,8 +149,50 @@ async function main() {
   check((await page.locator('.who h2').allTextContents()).join(',') === 'Player 1,Bryan,Logan,Dylan', 'names start as Player 1, Bryan, Logan, Dylan');
   await shot(page, '01-first-visit');
 
+  /* No search key: type the movie names */
   await page.click('[data-act="pick"][data-i="0"]');
-  check(await page.locator('.settings').isVisible(), 'picking before setup opens settings');
+  check(await page.locator('#q').isVisible() && !(await page.locator('.settings').count()), 'without a key, picking opens a type-the-name screen');
+  await page.fill('#q', '  The   Wild Robot ');
+  check((await page.textContent('.typed .mt')) === 'The Wild Robot', 'the typed name shows on a title card, tidied up');
+  check(await page.locator('.typed .say').isVisible(), 'the typed name has a speaker button');
+  await page.press('#q', 'Enter');
+  check(await page.locator('.typed').isVisible(), 'pressing Enter keeps the title card on screen');
+  await shot(page, '02a-typed');
+  await page.click('[data-act="use-typed"]');
+  check((await page.textContent('.who.t0 .mt')) === 'The Wild Robot', 'the typed movie becomes the pick');
+  await page.click('[data-act="pick"][data-i="1"]');
+  await page.fill('#q', 'the wild robot');
+  await page.click('[data-act="use-typed"]');
+  check(/already picked/.test(await page.textContent('.typed .warn')), 'typing a name someone already picked is blocked');
+  await page.fill('#q', 'Inside Out');
+  check(!(await page.locator('.typed .warn').count()), 'the warning clears when the name changes');
+  await page.click('[data-act="use-typed"]');
+  await page.click('[data-act="pick"][data-i="2"]');
+  await page.click('[data-act="idea"][data-q="Moana"]');
+  await page.click('[data-act="use-typed"]');
+  check((await page.textContent('.who.t2 .mt')) === 'Moana', 'an idea button fills in the name');
+  await page.click('[data-act="pick"][data-i="3"]');
+  await page.fill('#q', 'Elio');
+  await page.click('[data-act="use-typed"]');
+  check(await page.locator('[data-act="start-vote"]').isVisible(), "Let's vote appears with four typed movies");
+  await shot(page, '02b-typed-home');
+  await page.click('[data-act="start-vote"]');
+  for (let v = 0; v < 4; v++) {
+    await page.click('[data-act="ready"]');
+    await page.locator('#rlist .rcard').first().waitFor();
+    await page.click('[data-act="done-rank"]');
+  }
+  await page.click('[data-act="reveal"]');
+  const typedTitles = ['The Wild Robot', 'Inside Out', 'Moana', 'Elio'];
+  check(typedTitles.includes(await page.textContent('.ticket h1')), 'a typed movie can win');
+  const total = (await page.$$eval('.spts', els => els.map(e => parseInt(e.textContent, 10)))).reduce((a, b) => a + b, 0);
+  check(total === 40, 'all 40 points are counted');
+  await page.click('[data-act="new-night"]');
+  await page.click('[data-act="confirm-yes"]');
+  check(await page.locator('.setup').isVisible(), 'setup card stays until settings are saved');
+
+  /* Add names and a search key */
+  await page.click('.top [data-act="open-settings"]');
   await page.fill('#name0', 'Sam');
   await page.fill('#apikey', 'wrong');
   await page.click('[data-act="test-key"]');
@@ -172,6 +214,7 @@ async function main() {
       await page.fill('#q', 'zzzz');
       await page.locator('#results .msg', { hasText: 'No movies found' }).waitFor({ timeout: 5000 }).catch(() => {});
       check(/No movies found/.test(await page.textContent('#results')), 'search with no matches says so');
+      check(/Just use/.test(await page.textContent('#results .use-typed')), "search offers to use the typed name when it can't find a movie");
       await page.fill('#q', 'mo');
       await page.locator('#results .msg', { hasText: 'Keep typing' }).waitFor();
       check(true, 'too-short search asks for more letters');
