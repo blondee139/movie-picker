@@ -146,7 +146,7 @@ async function main() {
   await page.goto(url);
 
   check(await page.locator('.setup').isVisible(), 'first visit shows the grown-up setup card');
-  check((await page.locator('.who h2').allTextContents()).join(',') === 'Player 1,Bryan,Logan,Dylan', 'names start as Player 1, Bryan, Logan, Dylan');
+  check((await page.locator('.who h2').allTextContents()).join(',') === 'Mommy,Daddy,Logan,Dylan', 'names start as Mommy, Daddy, Logan, Dylan');
   await shot(page, '01-first-visit');
 
   /* No search key: type the movie names */
@@ -220,7 +220,7 @@ async function main() {
       check(true, 'too-short search asks for more letters');
     }
     if (i === 2) {
-      // Logan tries Bryan's movie first
+      // Logan tries Daddy's movie first
       await page.fill('#q', 'Cars');
       await page.locator('.tile').first().waitFor();
       check(await page.locator('.tile:has(.tt:text-is("Cars")) .taken').isVisible(), 'search results mark movies already picked');
@@ -259,7 +259,7 @@ async function main() {
     ['Paddington', 'Moana', 'Cars', 'Frozen'],
     ['Moana', 'Frozen', 'Cars', 'Paddington'],
   ];
-  const voterNames = ['Sam', 'Bryan', 'Logan', 'Dylan'];
+  const voterNames = ['Sam', 'Daddy', 'Logan', 'Dylan'];
   for (let v = 0; v < 4; v++) {
     check((await page.textContent('.pass h1')) === `Pass to ${voterNames[v]}`, `pass screen hands the device to ${voterNames[v]}`);
     if (v === 1) await shot(page, '06-pass');
@@ -307,7 +307,7 @@ async function main() {
   const phone = await browser.newContext({ ...devices['Pixel 7'] });
   await fakeServices(phone);
   const seeded = {
-    names: ['Sam', 'Bryan', 'Logan', 'Dylan'], apiKey: KEY, phase: 'vote', voter: 0, ready: false,
+    names: ['Sam', 'Daddy', 'Logan', 'Dylan'], apiKey: KEY, phase: 'vote', voter: 0, ready: false,
     picks: ['tt3521164', 'tt0317219', 'tt1109624', 'tt0114709'].map(id => {
       const m = CATALOG.find(x => x.id === id);
       return { id, title: m.title, year: m.year, rated: m.rated, poster: m.color ? `https://posters.test/${id}.svg` : 'N/A' };
@@ -340,6 +340,24 @@ async function main() {
   await pp.fill('#q', 'Frozen');
   await pp.locator('.tile').first().waitFor();
   check(await noSideScroll(pp), 'phone: search screen has no sideways scroll');
+
+  /* ---- A device that saved the first names gets Mommy and Daddy ---- */
+  const old = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  await old.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('friday-movie-night-v1', JSON.stringify({ names: ['', 'Bryan', 'Logan', 'Dylan'], picks: [null, null, null, null], phase: 'pick' }));
+    }
+  });
+  const op = await old.newPage();
+  watchErrors(op, errors);
+  await op.goto(url);
+  check((await op.locator('.who h2').allTextContents()).join(',') === 'Mommy,Daddy,Logan,Dylan', 'saved old names switch to Mommy and Daddy');
+  await op.click('.top [data-act="open-settings"]');
+  await op.fill('#name1', 'Bryan');
+  await op.click('#setform button[type="submit"]');
+  await op.reload();
+  check((await op.locator('.who h2').nth(1).textContent()) === 'Bryan', 'the switch happens only once, so names can still be changed');
 
   /* ---- Narrowest phone and dark mode ---- */
   const tiny = await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: 'dark' });

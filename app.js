@@ -29,7 +29,7 @@
   /* ---------- State ---------- */
 
   const blank = () => ({
-    names: ['', 'Bryan', 'Logan', 'Dylan'],
+    names: ['Mommy', 'Daddy', 'Logan', 'Dylan'],
     apiKey: '',
     picks: [null, null, null, null], // { id, title, year, poster, rated }
     phase: 'pick', // pick | vote | results
@@ -39,6 +39,7 @@
     result: null,
     revealed: false,
     setupDone: false,
+    namesV2: false,
   });
 
   function load() {
@@ -55,6 +56,12 @@
     if (!['pick', 'vote', 'results'].includes(s.phase)) s.phase = 'pick';
     if (s.phase !== 'pick' && s.picks.some(p => !p)) s.phase = 'pick';
     if (s.apiKey) s.setupDone = true;
+    // One time: devices still showing the first names (blank and Bryan) switch to Mommy and Daddy.
+    if (!s.namesV2) {
+      if (!String(s.names[0] || '').trim()) s.names[0] = 'Mommy';
+      if (s.names[1] === 'Bryan') s.names[1] = 'Daddy';
+      s.namesV2 = true;
+    }
     return s;
   }
   function save() {
@@ -544,7 +551,7 @@
           <fieldset>
             <legend>Who's watching</legend>
             ${[0, 1, 2, 3].map(i => `<label class="nrow" for="name${i}">${avatar(i, 'sm')}<span class="sr">Name ${i + 1}</span>
-              <input class="field" id="name${i}" value="${esc(state.names[i])}" placeholder="${i === 0 ? 'Your name' : 'Name'}" maxlength="20" autocomplete="off"></label>`).join('')}
+              <input class="field" id="name${i}" value="${esc(state.names[i])}" placeholder="Name" maxlength="20" autocomplete="off"></label>`).join('')}
           </fieldset>
           <fieldset>
             <legend>Movie posters and search (optional)</legend>
