@@ -76,6 +76,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .steps li.on { background: var(--butter); color: var(--butter-ink); }
 .icon-btn { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); display: grid; place-items: center; flex: none; }
 .icon-btn svg { width: 24px; height: 24px; }
+.lists-btn { min-height: 48px; padding: 6px 16px 6px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); display: inline-flex; align-items: center; gap: 8px; font-weight: 800; flex: none; }
+.lists-btn svg { width: 22px; height: 22px; }
+.lists-btn.on { background: var(--butter); border-color: var(--butter); color: var(--butter-ink); }
 @media (max-width: 560px) {
   .steps { order: 3; width: 100%; }
   .steps li { flex: 1; text-align: center; }
@@ -182,7 +185,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(4vw, 16px) 56px; }
 .tile-main .poster { width: 100%; aspect-ratio: 2 / 3; border-radius: 12px; box-shadow: var(--shadow); }
 .tt { font: 600 18px/1.2 var(--display); overflow-wrap: anywhere; }
 .ty { color: var(--muted); font-size: 15px; font-weight: 700; }
-.tile .say { position: absolute; top: 8px; right: 8px; }
+.tile .say { position: absolute; top: 8px; right: 8px; box-shadow: 0 0 0 3px #fff, 0 3px 8px rgba(0, 0, 0, .3); }
 .tile .taken { position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 4px; background: var(--card); border-radius: 999px; padding: 3px 10px 3px 3px; font-size: 14px; font-weight: 800; }
 .skel { aspect-ratio: 2 / 3; border-radius: 12px; background: var(--surface); animation: shimmer 1.1s ease-in-out infinite alternate; }
 @keyframes shimmer { to { opacity: .45; } }
@@ -325,6 +328,37 @@ summary { min-height: 44px; display: flex; align-items: center; font: 600 20px v
 .brow ol { margin: 0; padding-left: 24px; }
 @media (max-width: 560px) { .brow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .after { margin-top: 26px; }
+
+/* Lists */
+.big-emo { font-size: 34px; line-height: 1; }
+.adder { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 14px; }
+.adder > span { font-weight: 800; color: var(--muted); margin-right: 4px; }
+.adder .vchip { flex-direction: row; min-width: 0; padding: 4px 14px 4px 4px; border-radius: 999px; }
+.shelf { margin-top: 20px; }
+.shelf h2 { font-size: 22px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 136px; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 12px; }
+.shelf-row .tile { scroll-snap-align: start; }
+.shelf-row .tt { font-size: 16px; }
+.lists .search-bar { flex-wrap: wrap; }
+.add-btn { min-height: 52px; font-size: 19px; padding: 10px 22px; }
+.add-btn svg { width: 22px; height: 22px; }
+.tabs { display: flex; gap: 8px; margin: 0 0 6px; }
+.tab { flex: 1 1 0; min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); font: 600 19px var(--display); padding: 8px 10px; }
+.tab .emo { font-size: 22px; }
+.tab b { font: 800 15px Nunito, system-ui, sans-serif; background: var(--card); color: var(--ink); border-radius: 999px; padding: 1px 9px; }
+.tab.on { background: var(--butter); border-color: var(--butter); color: var(--butter-ink); }
+@media (max-width: 560px) { .tab { flex-direction: column; gap: 2px; font-size: 15px; padding: 8px 4px; } }
+.lib-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.heart { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); font-size: 21px; line-height: 1; display: grid; place-items: center; padding: 0; flex: none; }
+.heart.on { border-color: var(--p2); }
+.lib-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; }
+.saved { font-weight: 800; color: var(--ok); margin: 0; }
+.tip { margin-top: 28px; padding: 14px 16px; border-radius: 16px; background: var(--surface); color: var(--muted); font-weight: 700; }
+.save-row { margin: 4px 0 10px; }
+.tk-fav { background: #fff; border-color: transparent; color: var(--butter-ink); min-height: 52px; }
+.ticket.calm { animation: none; }
+textarea.field { display: block; resize: vertical; min-height: 84px; margin: 10px 0; font: 600 14px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+.typed-body .row { gap: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }

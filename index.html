@@ -36,6 +36,10 @@
     <li data-step="vote">Rank</li>
     <li data-step="results">Watch</li>
   </ol>
+  <button type="button" class="lists-btn" id="lists-btn" data-act="open-lists" aria-label="Our movie lists">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="4.5" cy="6" r="1.8"/><circle cx="4.5" cy="12" r="1.8"/><circle cx="4.5" cy="18" r="1.8"/></g><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Lists</span>
+  </button>
   <button type="button" class="icon-btn" data-act="open-settings" aria-label="Settings" title="Settings">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.3 2.5h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
   </button>
@@ -47,6 +51,7 @@
 <p id="live" class="sr" aria-live="polite"></p>
 <noscript><p class="msg">Movie Night needs JavaScript turned on.</p></noscript>
 <script src="scoring.js"></script>
+<script src="library.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

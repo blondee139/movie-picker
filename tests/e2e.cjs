@@ -302,6 +302,127 @@ async function main() {
   check((await page.locator('.pick-btn').count()) === 4, 'New movie night clears all four picks');
   check(!(await page.locator('.setup').count()), 'names and key are kept for next week');
 
+  /* ---- Lists: Want to watch, Favorites, Watched ---- */
+  console.log('Lists');
+  const lc = await browser.newContext({ viewport: { width: 1024, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  await fakeServices(lc);
+  const lp = await lc.newPage();
+  watchErrors(lp, errors);
+  const tiles = () => lp.$$eval('.lists .tile .tt', els => els.map(e => e.textContent));
+  const addTyped = async (title, who) => {
+    await lp.click('[data-act="open-add"]');
+    if (who != null) await lp.click(`[data-act="set-adder"][data-i="${who}"]`);
+    await lp.fill('#q', title);
+    await lp.click('[data-act="save-typed"]');
+  };
+  await lp.goto(url);
+  await lp.click('#lists-btn');
+  check(/Nothing here yet/.test(await lp.textContent('.lists .msg')), 'lists start empty');
+  await addTyped('Bluey', 3);
+  check((await tiles()).includes('Bluey'), 'a typed movie lands on Want to watch');
+  check((await lp.locator('.lists .tile:has(.tt:text-is("Bluey")) .nopic.pc3').count()) === 1, "it shows in Dylan's yellow");
+  await addTyped('Zootopia', 2);
+  await addTyped('Cats', null);
+  await lp.click('[data-act="open-add"]');
+  await lp.fill('#q', 'bluey');
+  check(/already on Want to watch/.test(await lp.textContent('#results')), 'adding the same movie twice is caught');
+  await lp.click('[data-act="close-add"]');
+  await lp.click('.lists .tile:has(.tt:text-is("Cats")) [data-act="remove-want"]');
+  await lp.click('[data-act="confirm-yes"]');
+  check(!(await tiles()).includes('Cats'), 'Remove takes a movie off the list');
+  await lp.click('.lists .tile:has(.tt:text-is("Zootopia")) [data-act="fav"]');
+  await shot(lp, '12-lists');
+  await lp.click('[data-act="list-tab"][data-tab="fav"]');
+  check((await tiles()).join() === 'Zootopia', 'the heart puts a movie on Favorites');
+  await lp.click('[data-act="close-lists"]');
+
+  await lp.click('[data-act="pick"][data-i="0"]');
+  check(await lp.locator('.shelf .tt', { hasText: 'Bluey' }).isVisible(), 'the pick screen shows Want to watch movies');
+  await shot(lp, '13-shelf');
+  await lp.click('.shelf .tile:has(.tt:text-is("Bluey")) .tile-main');
+  await lp.click('[data-act="choose"]');
+  check((await lp.textContent('.who.t0 .mt')) === 'Bluey', 'tapping a list movie picks it');
+  await lp.click('[data-act="pick"][data-i="1"]');
+  check(await lp.locator('.shelf .tile:has(.tt:text-is("Bluey")) .taken').isVisible(), 'list movies picked by someone else are marked');
+  await lp.fill('#q', 'Up');
+  await lp.click('[data-act="save-typed"]');
+  check(/On Want to watch/.test(await lp.textContent('.typed')), 'Save for later works while picking');
+  await lp.fill('#q', 'Elf');
+  await lp.click('[data-act="use-typed"]');
+  await lp.click('[data-act="pick"][data-i="2"]');
+  await lp.click('.shelf .tile:has(.tt:text-is("Zootopia")) .tile-main');
+  await lp.click('[data-act="choose"]');
+  await lp.click('[data-act="pick"][data-i="3"]');
+  await lp.fill('#q', 'Cars');
+  await lp.click('[data-act="use-typed"]');
+
+  await lp.click('[data-act="start-vote"]');
+  for (let v = 0; v < 4; v++) {
+    await lp.click('[data-act="ready"]');
+    await lp.locator('#rlist .rcard').first().waitFor();
+    let j = (await order(lp)).indexOf('Bluey');
+    while (j > 0) {
+      await lp.locator('#rlist .rcard').nth(j).focus();
+      await lp.keyboard.press('ArrowUp');
+      j--;
+    }
+    await lp.click('[data-act="done-rank"]');
+  }
+  await lp.click('[data-act="reveal"]');
+  check((await lp.textContent('.ticket h1')) === 'Bluey', 'Bluey wins');
+  await lp.click('.ticket [data-act="fav"]');
+  check(/favorite!/.test(await lp.textContent('.ticket [data-act="fav"]')), 'the winner can be made a favorite');
+  check(!(await lp.locator('.confetti').count()), 'tapping the heart does not replay the confetti');
+  await lp.click('[data-act="save-others"]');
+  check(await lp.locator('.save-row .saved').isVisible(), 'the other movies can be saved for next time');
+  await shot(lp, '14-results-lists');
+
+  await lp.click('#lists-btn');
+  const want = await tiles();
+  check(!want.includes('Bluey'), 'the winner leaves Want to watch');
+  check(['Zootopia', 'Up', 'Elf', 'Cars'].every(t => want.includes(t)), 'Want to watch has the other movies and Up');
+  await lp.click('[data-act="list-tab"][data-tab="watched"]');
+  check((await tiles()).join() === 'Bluey' && /^Watched /.test(await lp.textContent('.lists .tile .ty')), 'Watched shows the winner with the date');
+  check((await lp.locator('.lists .tile .nopic.pc3').count()) === 1, "in Lists, Bluey keeps the yellow of Dylan, who added it");
+  await shot(lp, '15-watched');
+  await lp.click('[data-act="list-tab"][data-tab="fav"]');
+  check((await tiles()).sort().join() === 'Bluey,Zootopia', 'Favorites has Bluey and Zootopia');
+
+  await lp.click('[data-act="close-lists"]');
+  await lp.click('[data-act="vote-again"]');
+  await lp.click('[data-act="confirm-yes"]');
+  await lp.click('#lists-btn');
+  await lp.click('[data-act="list-tab"][data-tab="watched"]');
+  check(/Each movie night winner/.test(await lp.textContent('.lists')), 'Vote again takes the winner back off Watched');
+  await lp.click('[data-act="list-tab"][data-tab="want"]');
+  check((await tiles()).includes('Bluey'), 'and puts it back on Want to watch');
+
+  await lp.click('.top [data-act="open-settings"]');
+  await lp.click('[data-act="copy-backup"]');
+  await lp.locator('#backupstatus.ok').waitFor();
+  const backupText = await lp.evaluate(() => navigator.clipboard.readText());
+  check(/friday-movie-night/.test(backupText), 'Copy backup puts the lists on the clipboard');
+  await lp.evaluate(() => localStorage.clear());
+  await lp.reload();
+  await lp.click('#lists-btn');
+  check(/Nothing here yet/.test(await lp.textContent('.lists .msg')), 'lists are empty after the device is wiped');
+  await lp.click('.top [data-act="open-settings"]');
+  await lp.fill('#restore', 'not a backup');
+  await lp.click('[data-act="restore-backup"]');
+  check(/doesn't look like/.test(await lp.textContent('#backupstatus')), 'a bad paste is explained');
+  await lp.fill('#restore', backupText);
+  await lp.click('[data-act="restore-backup"]');
+  await lp.locator('#backupstatus.ok').waitFor();
+  await lp.click('#setform button[type="submit"]');
+  const restored = await tiles();
+  check(['Bluey', 'Zootopia', 'Up'].every(t => restored.includes(t)), 'Restore brings the lists back');
+  await lp.setViewportSize({ width: 375, height: 800 });
+  check(await noSideScroll(lp), 'phone: lists have no sideways scroll');
+  await shot(lp, '16-phone-lists');
+  await lp.click('[data-act="close-lists"]');
+  await lp.click('[data-act="pick"][data-i="1"]');
+  check(await noSideScroll(lp), 'phone: pick screen with shelves has no sideways scroll');
+
   /* ---- Phone: finger dragging and narrow layout ---- */
   console.log('Phone, finger drag and layout');
   const phone = await browser.newContext({ ...devices['Pixel 7'] });
