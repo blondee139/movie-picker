@@ -6,7 +6,7 @@ A movie picker for four people sharing one tablet, phone or laptop.
 2. **Rank.** The device is passed around. Each person drags the four movies into their own 1st to 4th order. The order starts shuffled, and each ranking is hidden once it's done.
 3. **Watch.** The app adds up the points and reveals the winner.
 
-Every name and movie title has a yellow speaker button that reads it out loud, so kids who can't read yet can join in. Each person also has their own color and shape (star, lightning bolt, heart, moon), so they can find their spot without reading.
+Every name and movie title has a yellow speaker button that reads it out loud, so kids who can't read yet can join in. Each person also has their own color and picture (Mommy pink ❤️, Daddy blue 🚀, Logan red 🏈, Dylan yellow 🦕), so they can find their spot without reading.
 
 ## How the winner is picked
 
