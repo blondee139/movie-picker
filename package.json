@@ -1,0 +1,9 @@
+{
+  "name": "friday-movie-night",
+  "private": true,
+  "description": "Pick, rank and reveal the family movie for Friday night.",
+  "scripts": {
+    "test": "node --test tests/scoring.test.js",
+    "e2e": "node tests/e2e.cjs"
+  }
+}
